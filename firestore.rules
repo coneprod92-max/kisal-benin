@@ -1,0 +1,134 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userProfile() {
+      return get(
+        /databases/$(database)/documents/users/$(request.auth.uid)
+      ).data;
+    }
+
+    function isActive() {
+      return isSignedIn()
+        && userProfile().status == "active";
+    }
+
+    function hasRole(role) {
+      return isActive()
+        && userProfile().role == role;
+    }
+
+    function isSuperAdmin() {
+      return hasRole("super_admin");
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || hasRole("admin");
+    }
+
+    function isEditor() {
+      return isAdmin() || hasRole("editor");
+    }
+
+    // PROFILS UTILISATEURS
+    match /users/{uid} {
+      allow read: if isSignedIn()
+        && (
+          request.auth.uid == uid
+          || isAdmin()
+        );
+
+      // Création et gestion des comptes réservées
+      // au super administrateur.
+      allow create, delete: if isSuperAdmin();
+
+      // Le super administrateur peut gérer les rôles.
+      // Un membre ne peut modifier que ses informations personnelles.
+      allow update: if isSuperAdmin()
+        || (
+          isActive()
+          && request.auth.uid == uid
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              "fullName",
+              "phone",
+              "photoURL",
+              "department",
+              "commune",
+              "updatedAt"
+            ])
+        );
+    }
+
+    // ACTUALITÉS
+    match /news/{id} {
+      allow read: if resource.data.status == "published"
+        || isEditor();
+
+      allow create, update, delete: if isEditor();
+    }
+
+    // ACTIVITÉS
+    match /activities/{id} {
+      allow read: if resource.data.status == "published"
+        || isEditor();
+
+      allow create, update, delete: if isEditor();
+    }
+
+    // GALERIE
+    match /gallery/{id} {
+      allow read: if resource.data.status == "published"
+        || isEditor();
+
+      allow create, update, delete: if isEditor();
+    }
+
+    // MESSAGES DE CONTACT
+    match /messages/{id} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // SOUMISSIONS DES MEMBRES
+    match /submissions/{id} {
+      allow create: if isActive()
+        && request.resource.data.memberUid == request.auth.uid;
+
+      allow read: if isAdmin()
+        || (
+          isActive()
+          && resource.data.memberUid == request.auth.uid
+        );
+
+      allow update, delete: if isAdmin();
+    }
+
+    // JOURNAL D'ACTIVITÉ
+    // Écriture réservée à un futur mécanisme de confiance.
+    match /audit_logs/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // PARAMÈTRES
+    match /settings/{id} {
+      allow read: if isSignedIn();
+      allow write: if isSuperAdmin();
+    }
+
+    // Tout autre accès est refusé.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

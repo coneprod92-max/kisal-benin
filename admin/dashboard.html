@@ -1,0 +1,138 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administration | KISAL-BENIN</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f7f5;
+      color: #183b2d;
+    }
+    header {
+      background: #063b2b;
+      color: white;
+      padding: 22px 6%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+    }
+    header strong { font-size: 20px; }
+    main { max-width: 1000px; margin: 45px auto; padding: 0 20px; }
+    .welcome, .panel {
+      background: white;
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 22px;
+      box-shadow: 0 5px 25px #102d1710;
+    }
+    h1 { margin-top: 0; }
+    .muted { color: #718078; line-height: 1.6; }
+    .role {
+      display: inline-block;
+      background: #e7f5eb;
+      color: #08734c;
+      padding: 8px 13px;
+      border-radius: 20px;
+      font-weight: bold;
+      font-size: 13px;
+    }
+    button {
+      border: 0;
+      border-radius: 9px;
+      background: #d96b2b;
+      color: white;
+      padding: 11px 17px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    #message { color: #b94f1b; }
+    footer { text-align: center; color: #849088; padding: 30px; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>KISAL-BENIN</strong>
+    <button id="logout">Déconnexion</button>
+  </header>
+
+  <main>
+    <section class="welcome">
+      <span class="role" id="role">Vérification...</span>
+      <h1 id="welcome">Bienvenue dans votre espace</h1>
+      <p class="muted">
+        Votre espace centralisé de gestion des activités et des membres
+        de KISAL-BENIN.
+      </p>
+    </section>
+
+    <section class="panel">
+      <h2>Administration</h2>
+      <p class="muted" id="account">Chargement du profil...</p>
+      <p id="message"></p>
+    </section>
+  </main>
+
+  <footer>© 2026 KISAL-BENIN. Tous droits réservés.</footer>
+
+  <script type="module">
+    import { auth, db } from "../js/firebase-config.js";
+    import {
+      onAuthStateChanged,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+    import {
+      doc,
+      getDoc
+    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+    const welcome = document.getElementById("welcome");
+    const roleLabel = document.getElementById("role");
+    const account = document.getElementById("account");
+    const message = document.getElementById("message");
+
+    document.getElementById("logout").addEventListener("click", async () => {
+      await signOut(auth);
+      window.location.replace("index.html");
+    });
+
+    onAuthStateChanged(auth, async user => {
+      if (!user) {
+        window.location.replace("index.html");
+        return;
+      }
+
+      try {
+        const profileSnap = await getDoc(doc(db, "users", user.uid));
+
+        if (!profileSnap.exists()) {
+          await signOut(auth);
+          window.location.replace("index.html");
+          return;
+        }
+
+        const profile = profileSnap.data();
+        const allowedRoles = ["super_admin", "admin", "editor"];
+
+        if (profile.status !== "active" || !allowedRoles.includes(profile.role)) {
+          await signOut(auth);
+          window.location.replace("index.html");
+          return;
+        }
+
+        welcome.textContent = "Bienvenue, " + (profile.fullName || "Administrateur");
+        roleLabel.textContent = profile.role.replace("_", " ").toUpperCase();
+        account.textContent = "Connecté avec : " + user.email;
+      } catch (error) {
+        console.error(error);
+        message.textContent = "Impossible de charger votre profil. Vérifiez les règles Firestore.";
+      }
+    });
+  </script>
+</body>
+</html>
