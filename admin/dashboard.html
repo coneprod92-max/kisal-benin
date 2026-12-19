@@ -2,137 +2,298 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Administration | KISAL-BENIN</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #f4f7f5;
-      color: #183b2d;
-    }
-    header {
-      background: #063b2b;
-      color: white;
-      padding: 22px 6%;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 15px;
-    }
-    header strong { font-size: 20px; }
-    main { max-width: 1000px; margin: 45px auto; padding: 0 20px; }
-    .welcome, .panel {
-      background: white;
-      border-radius: 16px;
-      padding: 28px;
-      margin-bottom: 22px;
-      box-shadow: 0 5px 25px #102d1710;
-    }
-    h1 { margin-top: 0; }
-    .muted { color: #718078; line-height: 1.6; }
-    .role {
-      display: inline-block;
-      background: #e7f5eb;
-      color: #08734c;
-      padding: 8px 13px;
-      border-radius: 20px;
-      font-weight: bold;
-      font-size: 13px;
-    }
-    button {
-      border: 0;
-      border-radius: 9px;
-      background: #d96b2b;
-      color: white;
-      padding: 11px 17px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    #message { color: #b94f1b; }
-    footer { text-align: center; color: #849088; padding: 30px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Administration | KISAL-BENIN</title>
+<style>
+:root{--green:#123d32;--gold:#d5a64b;--bg:#f4f6f5;--white:#fff;--text:#24332e;--muted:#78847f}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--text)}
+.sidebar{position:fixed;inset:0 auto 0 0;width:245px;background:var(--green);color:white;padding:25px 16px;z-index:5}
+.brand{font-size:21px;font-weight:800;margin:0 8px 5px}
+.brand span{color:var(--gold)}
+.sub{font-size:11px;color:#c6d4ce;margin:0 8px 35px;letter-spacing:2px}
+.menu-title{font-size:10px;color:#aabdb5;margin:22px 10px 10px;letter-spacing:1.5px}
+.nav{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;color:#dce7e2;padding:13px 12px;border-radius:8px;text-align:left;cursor:pointer;font-size:14px;margin:3px 0}
+.nav:hover,.nav.active{background:#285448;color:white}
+.nav.active{border-left:3px solid var(--gold)}
+.logout{position:absolute;bottom:25px;left:16px;width:calc(100% - 32px);border:1px solid #527368;background:transparent;color:white;padding:12px;border-radius:8px;cursor:pointer}
+main{margin-left:245px;padding:30px;max-width:1500px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:30px;gap:15px}
+.top h1{font-size:25px;margin:0 0 7px}
+.muted{color:var(--muted);font-size:13px}
+.profile{background:white;padding:10px 15px;border-radius:10px;font-size:12px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:25px}
+.card{background:white;padding:21px;border-radius:12px;border:1px solid #e9eeeb}
+.card .number{font-size:28px;font-weight:800;margin:12px 0 5px}
+.card .symbol{font-size:22px;color:var(--gold)}
+.panel{background:white;padding:23px;border-radius:12px;border:1px solid #e9eeeb;margin-bottom:20px}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+.panel h2{font-size:17px;margin:0}
+button.primary{background:var(--green);color:white;border:0;padding:11px 16px;border-radius:7px;cursor:pointer}
+button.primary:hover{background:#285448}
+button.danger{background:#fff0ed;color:#b33b2b;border:0;padding:7px 10px;border-radius:6px;cursor:pointer}
+button.small{padding:7px 10px;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:13px 10px;border-bottom:1px solid #edf0ee}
+th{color:var(--muted);font-weight:600}
+.empty{text-align:center;color:var(--muted);padding:35px}
+.form-grid{display:grid;gap:13px}
+input,textarea,select{width:100%;padding:12px;border:1px solid #dce4df;border-radius:7px;font:inherit}
+textarea{min-height:100px;resize:vertical}
+label{font-size:12px;font-weight:700;display:block;margin-bottom:6px}
+.modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:18px;z-index:10}
+.modal.open{display:flex}
+.modal-box{background:white;padding:25px;border-radius:12px;width:100%;max-width:480px;max-height:90vh;overflow:auto}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.secondary{background:#edf1ee;border:0;padding:11px 16px;border-radius:7px;cursor:pointer}
+#notice{margin-bottom:15px;font-size:13px;color:#a33}
+@media(max-width:900px){.sidebar{width:75px;padding:20px 9px}.brand{font-size:15px}.sub,.menu-title,.nav span,.logout span{display:none}.nav{justify-content:center;font-size:20px}.logout{left:9px;width:57px}.logout:after{content:"↪"}.logout{font-size:0}.logout:after{font-size:20px}main{margin-left:75px;padding:20px}.cards{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){main{padding:14px}.top{align-items:flex-start;flex-direction:column}.cards{gap:9px}.card{padding:14px}.card .number{font-size:23px}.panel{padding:14px;overflow-x:auto}table{min-width:500px}}
+</style>
 </head>
 <body>
-  <header>
-    <strong>KISAL-BENIN</strong>
-    <button id="logout">Déconnexion</button>
+
+<aside class="sidebar">
+  <div class="brand">KISAL-<span>BENIN</span></div>
+  <div class="sub">ESPACE ADMINISTRATION</div>
+
+  <div class="menu-title">PRINCIPAL</div>
+  <button class="nav active" data-page="overview"><span>▦</span><span>Tableau de bord</span></button>
+
+  <div class="menu-title">GESTION DU CONTENU</div>
+  <button class="nav" data-page="news"><span>▤</span><span>Actualités</span></button>
+  <button class="nav" data-page="activities"><span>◈</span><span>Activités</span></button>
+  <button class="nav" data-page="gallery"><span>▧</span><span>Galerie</span></button>
+
+  <div class="menu-title">COMMUNAUTÉ</div>
+  <button class="nav" data-page="users"><span>♙</span><span>Utilisateurs</span></button>
+  <button class="nav" data-page="messages"><span>✉</span><span>Messages</span></button>
+  <button class="nav" data-page="submissions"><span>▣</span><span>Soumissions</span></button>
+
+  <button class="logout" id="logout"><span>↪ Déconnexion</span></button>
+</aside>
+
+<main>
+  <header class="top">
+    <div>
+      <h1 id="pageTitle">Tableau de bord</h1>
+      <div class="muted">Bienvenue dans votre espace de gestion KISAL-BENIN.</div>
+    </div>
+    <div class="profile" id="profile">Chargement...</div>
   </header>
 
-  <main>
-    <section class="welcome">
-      <span class="role" id="role">Vérification...</span>
-      <h1 id="welcome">Bienvenue dans votre espace</h1>
-      <p class="muted">
-        Votre espace centralisé de gestion des activités et des membres
-        de KISAL-BENIN.
-      </p>
-    </section>
+  <div id="notice"></div>
 
-    <section class="panel">
-      <h2>Administration</h2>
-      <p class="muted" id="account">Chargement du profil...</p>
-      <p id="message"></p>
-    </section>
-  </main>
+  <section id="overview">
+    <div class="cards">
+      <div class="card"><div class="symbol">♙</div><div class="number" id="countUsers">—</div><div class="muted">Utilisateurs</div></div>
+      <div class="card"><div class="symbol">▤</div><div class="number" id="countNews">—</div><div class="muted">Actualités</div></div>
+      <div class="card"><div class="symbol">◈</div><div class="number" id="countActivities">—</div><div class="muted">Activités</div></div>
+      <div class="card"><div class="symbol">✉</div><div class="number" id="countMessages">—</div><div class="muted">Messages reçus</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Bienvenue dans l'administration</h2></div>
+      <p class="muted">Gérez les contenus, les activités et les membres de la plateforme KISAL-BENIN depuis cet espace centralisé.</p>
+      <p class="muted">Sélectionnez un module dans le menu à gauche pour commencer.</p>
+    </div>
+  </section>
 
-  <footer>© 2026 KISAL-BENIN. Tous droits réservés.</footer>
+  <section id="module" hidden>
+    <div class="panel">
+      <div class="panel-head">
+        <h2 id="moduleTitle">Gestion</h2>
+        <button class="primary" id="addButton">+ Ajouter</button>
+      </div>
+      <div id="tableArea" class="muted">Chargement des données...</div>
+    </div>
+  </section>
+</main>
 
-  <script type="module">
-    import { auth, db } from "../js/firebase-config.js";
-    import {
-      onAuthStateChanged,
-      signOut
-    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-    import {
-      doc,
-      getDoc
-    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <h2 id="modalTitle">Ajouter un contenu</h2>
+    <form id="contentForm">
+      <div class="form-grid">
+        <div><label for="itemTitle">Titre</label><input id="itemTitle" required maxlength="150"></div>
+        <div><label for="itemDescription">Description</label><textarea id="itemDescription"></textarea></div>
+        <div><label for="itemStatus">Statut</label>
+          <select id="itemStatus"><option value="draft">Brouillon</option><option value="published">Publié</option></select>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="secondary" id="cancelModal">Annuler</button>
+        <button type="submit" class="primary">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
 
-    const welcome = document.getElementById("welcome");
-    const roleLabel = document.getElementById("role");
-    const account = document.getElementById("account");
-    const message = document.getElementById("message");
+<script type="module">
+import { auth, db } from "../js/firebase-config.js";
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import {
+ collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
-    document.getElementById("logout").addEventListener("click", async () => {
-      await signOut(auth);
-      window.location.replace("index.html");
-    });
+const $ = id => document.getElementById(id);
+let currentUser = null;
+let currentRole = "";
+let currentPage = "overview";
+let editingId = null;
+let currentItems = [];
 
-    onAuthStateChanged(auth, async user => {
-      if (!user) {
-        window.location.replace("index.html");
-        return;
-      }
+const modules = {
+ news:{name:"Actualités",collection:"news",editable:true},
+ activities:{name:"Activités",collection:"activities",editable:true},
+ gallery:{name:"Galerie",collection:"gallery",editable:true},
+ users:{name:"Utilisateurs",collection:"users",editable:false},
+ messages:{name:"Messages",collection:"messages",editable:false},
+ submissions:{name:"Soumissions",collection:"submissions",editable:false}
+};
 
-      try {
-        const profileSnap = await getDoc(doc(db, "users", user.uid));
+onAuthStateChanged(auth, async user => {
+ if(!user){location.href="./";return;}
+ try{
+  const snap = await getDocs(collection(db,"users"));
+  const profile = snap.docs.find(d=>d.id===user.uid);
+  if(!profile || profile.data().status!=="active") {
+    await signOut(auth);
+    location.href="./";
+    return;
+  }
+  currentUser=user;
+  currentRole=profile.data().role;
+  if(!["super_admin","admin","editor"].includes(currentRole)){
+    await signOut(auth);
+    location.href="./";
+    return;
+  }
+  $("profile").textContent = (profile.data().fullName || user.email)+" · "+currentRole;
+  await loadStats();
+ }catch(error){
+  $("notice").textContent="Erreur de chargement : "+error.message;
+ }
+});
 
-        if (!profileSnap.exists()) {
-          await signOut(auth);
-          window.location.replace("index.html");
-          return;
-        }
+async function loadStats(){
+ for(const [key,col] of [["Users","users"],["News","news"],["Activities","activities"],["Messages","messages"]]){
+  try{$("count"+key).textContent=(await getDocs(collection(db,col))).size;}
+  catch{$("count"+key).textContent="—";}
+ }
+}
 
-        const profile = profileSnap.data();
-        const allowedRoles = ["super_admin", "admin", "editor"];
+document.querySelectorAll(".nav").forEach(button=>{
+ button.addEventListener("click",()=>{
+  document.querySelectorAll(".nav").forEach(b=>b.classList.remove("active"));
+  button.classList.add("active");
+  openPage(button.dataset.page);
+ });
+});
 
-        if (profile.status !== "active" || !allowedRoles.includes(profile.role)) {
-          await signOut(auth);
-          window.location.replace("index.html");
-          return;
-        }
+async function openPage(page){
+ currentPage=page;
+ $("overview").hidden=page!=="overview";
+ $("module").hidden=page==="overview";
+ $("pageTitle").textContent=page==="overview"?"Tableau de bord":modules[page].name;
+ if(page==="overview")return;
+ const config=modules[page];
+ $("moduleTitle").textContent=config.name;
+ $("addButton").style.display=config.editable && currentRole!=="editor" || config.editable && currentRole==="editor" ? "inline-block":"none";
+ await loadModule();
+}
 
-        welcome.textContent = "Bienvenue, " + (profile.fullName || "Administrateur");
-        roleLabel.textContent = profile.role.replace("_", " ").toUpperCase();
-        account.textContent = "Connecté avec : " + user.email;
-      } catch (error) {
-        console.error(error);
-        message.textContent = "Impossible de charger votre profil. Vérifiez les règles Firestore.";
-      }
-    });
-  </script>
+async function loadModule(){
+ const config=modules[currentPage];
+ $("tableArea").textContent="Chargement...";
+ try{
+  const snapshot=await getDocs(collection(db,config.collection));
+  currentItems=snapshot.docs.map(d=>({id:d.id,...d.data()}));
+  if(!currentItems.length){
+   $("tableArea").innerHTML='<div class="empty">Aucun élément enregistré pour le moment.</div>';
+   return;
+  }
+  let html='<table><thead><tr><th>Élément</th><th>Statut / Rôle</th><th>Identifiant</th><th>Action</th></tr></thead><tbody>';
+  for(const item of currentItems){
+   const title=item.title||item.fullName||item.email||item.name||"Sans titre";
+   const status=item.status||item.role||"—";
+   html+=`<tr><td>${escapeHtml(title)}</td><td>${escapeHtml(status)}</td><td>${escapeHtml(item.id)}</td><td>`;
+   if(config.editable && currentRole!=="editor"){
+    html+=`<button class="primary small" data-edit="${escapeHtml(item.id)}">Modifier</button> <button class="danger" data-delete="${escapeHtml(item.id)}">Supprimer</button>`;
+   }else{
+    html+='<span class="muted">Consultation</span>';
+   }
+   html+='</td></tr>';
+  }
+  html+='</tbody></table>';
+  $("tableArea").innerHTML=html;
+  $("tableArea").querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>editItem(b.dataset.edit)));
+  $("tableArea").querySelectorAll("[data-delete]").forEach(b=>b.addEventListener("click",()=>removeItem(b.dataset.delete)));
+ }catch(error){
+  $("tableArea").textContent="Impossible de charger ce module. Vérifiez les règles Firestore. "+error.message;
+ }
+}
+
+function escapeHtml(value){
+ return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+$("addButton").addEventListener("click",()=>{
+ editingId=null;
+ $("modalTitle").textContent="Ajouter : "+modules[currentPage].name;
+ $("contentForm").reset();
+ $("modal").classList.add("open");
+});
+
+function editItem(id){
+ const item=currentItems.find(x=>x.id===id);
+ if(!item)return;
+ editingId=id;
+ $("modalTitle").textContent="Modifier le contenu";
+ $("itemTitle").value=item.title||"";
+ $("itemDescription").value=item.description||"";
+ $("itemStatus").value=item.status||"draft";
+ $("modal").classList.add("open");
+}
+
+async function removeItem(id){
+ if(!confirm("Confirmer la suppression de cet élément ?"))return;
+ try{
+  await deleteDoc(doc(db,modules[currentPage].collection,id));
+  await loadModule();
+  await loadStats();
+ }catch(error){alert("Suppression impossible : "+error.message);}
+}
+
+$("contentForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const data={
+  title:$("itemTitle").value.trim(),
+  description:$("itemDescription").value.trim(),
+  status:$("itemStatus").value,
+  updatedAt:serverTimestamp()
+ };
+ try{
+  if(editingId){
+   await updateDoc(doc(db,modules[currentPage].collection,editingId),data);
+  }else{
+   data.createdAt=serverTimestamp();
+   data.createdBy=currentUser.uid;
+   await addDoc(collection(db,modules[currentPage].collection),data);
+  }
+  $("modal").classList.remove("open");
+  await loadModule();
+  await loadStats();
+ }catch(error){
+  alert("Enregistrement impossible : "+error.message);
+ }
+});
+
+$("cancelModal").addEventListener("click",()=>$("modal").classList.remove("open"));
+$("logout").addEventListener("click",async()=>{
+ await signOut(auth);
+ location.href="./";
+});
+</script>
 </body>
 </html>
