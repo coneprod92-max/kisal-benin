@@ -48,6 +48,10 @@ label{font-size:12px;font-weight:700;display:block;margin-bottom:6px}
 .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
 .secondary{background:#edf1ee;border:0;padding:11px 16px;border-radius:7px;cursor:pointer}
 #notice{margin-bottom:15px;font-size:13px;color:#a33}
+.image-preview{display:none;width:100%;max-height:220px;object-fit:contain;border:1px solid #e5eae7;border-radius:8px;margin-top:10px;background:#f7f9f8}
+.gallery-thumb{width:64px;height:48px;object-fit:cover;border-radius:6px;vertical-align:middle}
+.upload-help{font-size:12px;color:var(--muted);margin-top:6px}
+#uploadProgress{display:none;font-size:13px;color:var(--green);margin-top:8px}
 @media(max-width:900px){.sidebar{width:75px;padding:20px 9px}.brand{font-size:15px}.sub,.menu-title,.nav span,.logout span{display:none}.nav{justify-content:center;font-size:20px}.logout{left:9px;width:57px}.logout:after{content:"↪"}.logout{font-size:0}.logout:after{font-size:20px}main{margin-left:75px;padding:20px}.cards{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:560px){main{padding:14px}.top{align-items:flex-start;flex-direction:column}.cards{gap:9px}.card{padding:14px}.card .number{font-size:23px}.panel{padding:14px;overflow-x:auto}table{min-width:500px}}
 </style>
@@ -57,20 +61,16 @@ label{font-size:12px;font-weight:700;display:block;margin-bottom:6px}
 <aside class="sidebar">
   <div class="brand">KISAL-<span>BENIN</span></div>
   <div class="sub">ESPACE ADMINISTRATION</div>
-
   <div class="menu-title">PRINCIPAL</div>
   <button class="nav active" data-page="overview"><span>▦</span><span>Tableau de bord</span></button>
-
   <div class="menu-title">GESTION DU CONTENU</div>
   <button class="nav" data-page="news"><span>▤</span><span>Actualités</span></button>
   <button class="nav" data-page="activities"><span>◈</span><span>Activités</span></button>
   <button class="nav" data-page="gallery"><span>▧</span><span>Galerie</span></button>
-
   <div class="menu-title">COMMUNAUTÉ</div>
   <button class="nav" data-page="users"><span>♙</span><span>Utilisateurs</span></button>
   <button class="nav" data-page="messages"><span>✉</span><span>Messages</span></button>
   <button class="nav" data-page="submissions"><span>▣</span><span>Soumissions</span></button>
-
   <button class="logout" id="logout"><span>↪ Déconnexion</span></button>
 </aside>
 
@@ -82,7 +82,6 @@ label{font-size:12px;font-weight:700;display:block;margin-bottom:6px}
     </div>
     <div class="profile" id="profile">Chargement...</div>
   </header>
-
   <div id="notice"></div>
 
   <section id="overview">
@@ -117,13 +116,22 @@ label{font-size:12px;font-weight:700;display:block;margin-bottom:6px}
       <div class="form-grid">
         <div><label for="itemTitle">Titre</label><input id="itemTitle" required maxlength="150"></div>
         <div><label for="itemDescription">Description</label><textarea id="itemDescription"></textarea></div>
+
+        <div id="galleryUploadField" hidden>
+          <label for="itemImage">Photo de la galerie</label>
+          <input id="itemImage" type="file" accept="image/jpeg,image/png,image/webp">
+          <div class="upload-help">Formats acceptés : JPG, PNG et WEBP. Taille maximale : 5 Mo.</div>
+          <img id="imagePreview" class="image-preview" alt="Aperçu de l'image">
+          <div id="uploadProgress">Préparation de l'envoi...</div>
+        </div>
+
         <div><label for="itemStatus">Statut</label>
           <select id="itemStatus"><option value="draft">Brouillon</option><option value="published">Publié</option></select>
         </div>
       </div>
       <div class="modal-actions">
         <button type="button" class="secondary" id="cancelModal">Annuler</button>
-        <button type="submit" class="primary">Enregistrer</button>
+        <button type="submit" class="primary" id="saveButton">Enregistrer</button>
       </div>
     </form>
   </div>
@@ -133,8 +141,12 @@ label{font-size:12px;font-weight:700;display:block;margin-bottom:6px}
 import { auth, db } from "../js/firebase-config.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {
- collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp
+  collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+const CLOUDINARY_CLOUD_NAME = "kzlzajgg";
+const CLOUDINARY_UPLOAD_PRESET = "kisal_gallery";
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
 const $ = id => document.getElementById(id);
 let currentUser = null;
@@ -142,157 +154,268 @@ let currentRole = "";
 let currentPage = "overview";
 let editingId = null;
 let currentItems = [];
+let existingImageUrl = "";
+let existingPublicId = "";
 
 const modules = {
- news:{name:"Actualités",collection:"news",editable:true},
- activities:{name:"Activités",collection:"activities",editable:true},
- gallery:{name:"Galerie",collection:"gallery",editable:true},
- users:{name:"Utilisateurs",collection:"users",editable:false},
- messages:{name:"Messages",collection:"messages",editable:false},
- submissions:{name:"Soumissions",collection:"submissions",editable:false}
+  news:{name:"Actualités",collection:"news",editable:true},
+  activities:{name:"Activités",collection:"activities",editable:true},
+  gallery:{name:"Galerie",collection:"gallery",editable:true},
+  users:{name:"Utilisateurs",collection:"users",editable:false},
+  messages:{name:"Messages",collection:"messages",editable:false},
+  submissions:{name:"Soumissions",collection:"submissions",editable:false}
 };
 
 onAuthStateChanged(auth, async user => {
- if(!user){location.href="./";return;}
- try{
-  const snap = await getDocs(collection(db,"users"));
-  const profile = snap.docs.find(d=>d.id===user.uid);
-  if(!profile || profile.data().status!=="active") {
-    await signOut(auth);
-    location.href="./";
-    return;
+  if(!user){location.href="./";return;}
+  try{
+    const snap = await getDocs(collection(db,"users"));
+    const profile = snap.docs.find(d=>d.id===user.uid);
+    if(!profile || profile.data().status!=="active") {
+      await signOut(auth);
+      location.href="./";
+      return;
+    }
+    currentUser=user;
+    currentRole=profile.data().role;
+    if(!["super_admin","admin","editor"].includes(currentRole)){
+      await signOut(auth);
+      location.href="./";
+      return;
+    }
+    $("profile").textContent = (profile.data().fullName || user.email)+" · "+currentRole;
+    await loadStats();
+  }catch(error){
+    $("notice").textContent="Erreur de chargement : "+error.message;
   }
-  currentUser=user;
-  currentRole=profile.data().role;
-  if(!["super_admin","admin","editor"].includes(currentRole)){
-    await signOut(auth);
-    location.href="./";
-    return;
-  }
-  $("profile").textContent = (profile.data().fullName || user.email)+" · "+currentRole;
-  await loadStats();
- }catch(error){
-  $("notice").textContent="Erreur de chargement : "+error.message;
- }
 });
 
 async function loadStats(){
- for(const [key,col] of [["Users","users"],["News","news"],["Activities","activities"],["Messages","messages"]]){
-  try{$("count"+key).textContent=(await getDocs(collection(db,col))).size;}
-  catch{$("count"+key).textContent="—";}
- }
+  for(const [key,col] of [["Users","users"],["News","news"],["Activities","activities"],["Messages","messages"]]){
+    try{$("count"+key).textContent=(await getDocs(collection(db,col))).size;}
+    catch{$("count"+key).textContent="—";}
+  }
 }
 
 document.querySelectorAll(".nav").forEach(button=>{
- button.addEventListener("click",()=>{
-  document.querySelectorAll(".nav").forEach(b=>b.classList.remove("active"));
-  button.classList.add("active");
-  openPage(button.dataset.page);
- });
+  button.addEventListener("click",()=>{
+    document.querySelectorAll(".nav").forEach(b=>b.classList.remove("active"));
+    button.classList.add("active");
+    openPage(button.dataset.page);
+  });
 });
 
 async function openPage(page){
- currentPage=page;
- $("overview").hidden=page!=="overview";
- $("module").hidden=page==="overview";
- $("pageTitle").textContent=page==="overview"?"Tableau de bord":modules[page].name;
- if(page==="overview")return;
- const config=modules[page];
- $("moduleTitle").textContent=config.name;
- $("addButton").style.display=config.editable && currentRole!=="editor" || config.editable && currentRole==="editor" ? "inline-block":"none";
- await loadModule();
+  currentPage=page;
+  $("overview").hidden=page!=="overview";
+  $("module").hidden=page==="overview";
+  $("pageTitle").textContent=page==="overview"?"Tableau de bord":modules[page].name;
+  if(page==="overview")return;
+  const config=modules[page];
+  $("moduleTitle").textContent=config.name;
+  $("addButton").style.display=config.editable?"inline-block":"none";
+  await loadModule();
 }
 
 async function loadModule(){
- const config=modules[currentPage];
- $("tableArea").textContent="Chargement...";
- try{
-  const snapshot=await getDocs(collection(db,config.collection));
-  currentItems=snapshot.docs.map(d=>({id:d.id,...d.data()}));
-  if(!currentItems.length){
-   $("tableArea").innerHTML='<div class="empty">Aucun élément enregistré pour le moment.</div>';
-   return;
+  const config=modules[currentPage];
+  $("tableArea").textContent="Chargement...";
+  try{
+    const snapshot=await getDocs(collection(db,config.collection));
+    currentItems=snapshot.docs.map(d=>({id:d.id,...d.data()}));
+    if(!currentItems.length){
+      $("tableArea").innerHTML='<div class="empty">Aucun élément enregistré pour le moment.</div>';
+      return;
+    }
+
+    let html='<table><thead><tr>';
+    if(currentPage==="gallery")html+='<th>Photo</th>';
+    html+='<th>Élément</th><th>Statut / Rôle</th><th>Identifiant</th><th>Action</th></tr></thead><tbody>';
+
+    for(const item of currentItems){
+      const title=item.title||item.fullName||item.email||item.name||"Sans titre";
+      const status=item.status||item.role||"—";
+      html+='<tr>';
+      if(currentPage==="gallery"){
+        html+=item.imageUrl
+          ? `<td><img class="gallery-thumb" src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(title)}"></td>`
+          : '<td><span class="muted">Sans photo</span></td>';
+      }
+      html+=`<td>${escapeHtml(title)}</td><td>${escapeHtml(status)}</td><td>${escapeHtml(item.id)}</td><td>`;
+      if(config.editable && currentRole!=="editor"){
+        html+=`<button class="primary small" data-edit="${escapeHtml(item.id)}">Modifier</button> <button class="danger" data-delete="${escapeHtml(item.id)}">Supprimer</button>`;
+      }else{
+        html+='<span class="muted">Consultation</span>';
+      }
+      html+='</td></tr>';
+    }
+    html+='</tbody></table>';
+    $("tableArea").innerHTML=html;
+    $("tableArea").querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>editItem(b.dataset.edit)));
+    $("tableArea").querySelectorAll("[data-delete]").forEach(b=>b.addEventListener("click",()=>removeItem(b.dataset.delete)));
+  }catch(error){
+    $("tableArea").textContent="Impossible de charger ce module. Vérifiez les règles Firestore. "+error.message;
   }
-  let html='<table><thead><tr><th>Élément</th><th>Statut / Rôle</th><th>Identifiant</th><th>Action</th></tr></thead><tbody>';
-  for(const item of currentItems){
-   const title=item.title||item.fullName||item.email||item.name||"Sans titre";
-   const status=item.status||item.role||"—";
-   html+=`<tr><td>${escapeHtml(title)}</td><td>${escapeHtml(status)}</td><td>${escapeHtml(item.id)}</td><td>`;
-   if(config.editable && currentRole!=="editor"){
-    html+=`<button class="primary small" data-edit="${escapeHtml(item.id)}">Modifier</button> <button class="danger" data-delete="${escapeHtml(item.id)}">Supprimer</button>`;
-   }else{
-    html+='<span class="muted">Consultation</span>';
-   }
-   html+='</td></tr>';
-  }
-  html+='</tbody></table>';
-  $("tableArea").innerHTML=html;
-  $("tableArea").querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>editItem(b.dataset.edit)));
-  $("tableArea").querySelectorAll("[data-delete]").forEach(b=>b.addEventListener("click",()=>removeItem(b.dataset.delete)));
- }catch(error){
-  $("tableArea").textContent="Impossible de charger ce module. Vérifiez les règles Firestore. "+error.message;
- }
 }
 
 function escapeHtml(value){
- return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function resetImageFields(){
+  $("itemImage").value="";
+  $("imagePreview").removeAttribute("src");
+  $("imagePreview").style.display="none";
+  $("uploadProgress").style.display="none";
+  $("galleryUploadField").hidden=currentPage!=="gallery";
+  existingImageUrl="";
+  existingPublicId="";
 }
 
 $("addButton").addEventListener("click",()=>{
- editingId=null;
- $("modalTitle").textContent="Ajouter : "+modules[currentPage].name;
- $("contentForm").reset();
- $("modal").classList.add("open");
+  editingId=null;
+  $("modalTitle").textContent="Ajouter : "+modules[currentPage].name;
+  $("contentForm").reset();
+  resetImageFields();
+  $("modal").classList.add("open");
 });
 
 function editItem(id){
- const item=currentItems.find(x=>x.id===id);
- if(!item)return;
- editingId=id;
- $("modalTitle").textContent="Modifier le contenu";
- $("itemTitle").value=item.title||"";
- $("itemDescription").value=item.description||"";
- $("itemStatus").value=item.status||"draft";
- $("modal").classList.add("open");
+  const item=currentItems.find(x=>x.id===id);
+  if(!item)return;
+  editingId=id;
+  $("modalTitle").textContent="Modifier le contenu";
+  $("contentForm").reset();
+  $("itemTitle").value=item.title||"";
+  $("itemDescription").value=item.description||"";
+  $("itemStatus").value=item.status||"draft";
+  resetImageFields();
+
+  if(currentPage==="gallery"){
+    existingImageUrl=item.imageUrl||"";
+    existingPublicId=item.imagePublicId||"";
+    if(existingImageUrl){
+      $("imagePreview").src=existingImageUrl;
+      $("imagePreview").style.display="block";
+    }
+  }
+  $("modal").classList.add("open");
+}
+
+$("itemImage").addEventListener("change",()=>{
+  const file=$("itemImage").files[0];
+  if(!file){
+    if(existingImageUrl){
+      $("imagePreview").src=existingImageUrl;
+      $("imagePreview").style.display="block";
+    }else{
+      $("imagePreview").style.display="none";
+    }
+    return;
+  }
+
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
+    alert("Format non accepté. Choisissez une image JPG, PNG ou WEBP.");
+    $("itemImage").value="";
+    return;
+  }
+  if(file.size>MAX_IMAGE_SIZE){
+    alert("L'image dépasse 5 Mo. Choisissez un fichier plus léger.");
+    $("itemImage").value="";
+    return;
+  }
+
+  const previewUrl=URL.createObjectURL(file);
+  $("imagePreview").src=previewUrl;
+  $("imagePreview").style.display="block";
+});
+
+async function uploadImageToCloudinary(file){
+  const formData=new FormData();
+  formData.append("file",file);
+  formData.append("upload_preset",CLOUDINARY_UPLOAD_PRESET);
+
+  const response=await fetch(
+    `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
+    {method:"POST",body:formData}
+  );
+
+  const result=await response.json();
+  if(!response.ok){
+    throw new Error(result.error?.message||"Échec de l'envoi vers Cloudinary.");
+  }
+  return result;
 }
 
 async function removeItem(id){
- if(!confirm("Confirmer la suppression de cet élément ?"))return;
- try{
-  await deleteDoc(doc(db,modules[currentPage].collection,id));
-  await loadModule();
-  await loadStats();
- }catch(error){alert("Suppression impossible : "+error.message);}
+  if(!confirm("Confirmer la suppression de cet élément ?"))return;
+  try{
+    await deleteDoc(doc(db,modules[currentPage].collection,id));
+    await loadModule();
+    await loadStats();
+  }catch(error){alert("Suppression impossible : "+error.message);}
 }
 
 $("contentForm").addEventListener("submit",async event=>{
- event.preventDefault();
- const data={
-  title:$("itemTitle").value.trim(),
-  description:$("itemDescription").value.trim(),
-  status:$("itemStatus").value,
-  updatedAt:serverTimestamp()
- };
- try{
-  if(editingId){
-   await updateDoc(doc(db,modules[currentPage].collection,editingId),data);
-  }else{
-   data.createdAt=serverTimestamp();
-   data.createdBy=currentUser.uid;
-   await addDoc(collection(db,modules[currentPage].collection),data);
+  event.preventDefault();
+  const saveButton=$("saveButton");
+  saveButton.disabled=true;
+  saveButton.textContent="Enregistrement...";
+
+  const data={
+    title:$("itemTitle").value.trim(),
+    description:$("itemDescription").value.trim(),
+    status:$("itemStatus").value,
+    updatedAt:serverTimestamp()
+  };
+
+  try{
+    if(currentPage==="gallery"){
+      const file=$("itemImage").files[0];
+      if(file){
+        $("uploadProgress").textContent="Envoi de la photo vers Cloudinary...";
+        $("uploadProgress").style.display="block";
+        const uploaded=await uploadImageToCloudinary(file);
+        data.imageUrl=uploaded.secure_url;
+        data.imagePublicId=uploaded.public_id;
+      }else if(editingId){
+        data.imageUrl=existingImageUrl;
+        data.imagePublicId=existingPublicId;
+      }else{
+        data.imageUrl="";
+        data.imagePublicId="";
+      }
+    }
+
+    if(editingId){
+      await updateDoc(doc(db,modules[currentPage].collection,editingId),data);
+    }else{
+      data.createdAt=serverTimestamp();
+      data.createdBy=currentUser.uid;
+      await addDoc(collection(db,modules[currentPage].collection),data);
+    }
+
+    $("modal").classList.remove("open");
+    await loadModule();
+    await loadStats();
+    $("notice").textContent="Enregistrement effectué avec succès.";
+    $("notice").style.color="#247448";
+  }catch(error){
+    alert("Enregistrement impossible : "+error.message);
+  }finally{
+    saveButton.disabled=false;
+    saveButton.textContent="Enregistrer";
+    $("uploadProgress").style.display="none";
   }
-  $("modal").classList.remove("open");
-  await loadModule();
-  await loadStats();
- }catch(error){
-  alert("Enregistrement impossible : "+error.message);
- }
 });
 
-$("cancelModal").addEventListener("click",()=>$("modal").classList.remove("open"));
+$("cancelModal").addEventListener("click",()=>{
+  $("modal").classList.remove("open");
+});
+
 $("logout").addEventListener("click",async()=>{
- await signOut(auth);
- location.href="./";
+  await signOut(auth);
+  location.href="./";
 });
 </script>
 </body>
